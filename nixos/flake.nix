@@ -17,6 +17,12 @@
       url = "github:nix-community/home-manager/release-26.05";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # UniFi OS Server (podman) for atlas. Deliberately NOT in auto-upgrade's
+    # inputsToUpdate: UniFi upgrades should be manual (nix flake update unifi-os-server).
+    unifi-os-server = {
+      url = "github:rcambrj/unifi-os-server";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = inputs:
@@ -62,6 +68,7 @@
           m.localization_swe
           m.auto-upgrade
           inputs.nixos-vscode-server.nixosModules.default
+          inputs.unifi-os-server.nixosModules.unifi-os-server
         ];
       };
 
