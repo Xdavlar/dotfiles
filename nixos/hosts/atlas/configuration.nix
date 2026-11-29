@@ -15,7 +15,10 @@
     };
   };
 
-  virtualisation.docker.enable = true;
+  virtualisation.docker = {
+    enable = true;
+    liveRestore = false;
+  };
 
   # UniFi OS Server runs in rootful podman next to Docker (no dockerCompat, so the
   # docker CLI is untouched). Web UI: https://unifi.nest.tk-crow.se via Traefik in
