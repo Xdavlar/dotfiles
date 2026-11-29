@@ -49,7 +49,7 @@
       rebuild = "sudo nixos-rebuild switch --flake ~/dotfiles/nixos#$(hostname)";
       rm = "rm -i";
       start-time-blame = "systemd-analyze blame --user";
-      vf = "vim $(fzf --preview 'bat --color=always --style=numbers --line-range=:500 {}')";
+      vf = ''f=$(fzf --preview 'bat --color=always --style=numbers --line-range=:500 {}') && vim "$f"; unset f'';
     };
   };
 }
