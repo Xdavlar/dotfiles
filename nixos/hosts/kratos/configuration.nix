@@ -36,6 +36,20 @@
 
   security.rtkit.enable = true;
 
+  # Canon network printer, driverless via IPP Everywhere
+  hardware.printers = {
+    ensurePrinters = [
+      {
+        name = "Canon";
+        location = "Home";
+        deviceUri = "ipp://192.168.0.60/ipp/print";
+        model = "everywhere";
+        ppdOptions.PageSize = "A4";
+      }
+    ];
+    ensureDefaultPrinter = "Canon";
+  };
+
   services = {
     printing.enable = true;
     pulseaudio.enable = false;
