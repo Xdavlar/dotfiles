@@ -7,6 +7,7 @@
     grim
     slurp
     wl-clipboard
+    wl-clip-persist
     mako
     rofi-unwrapped
   ];
