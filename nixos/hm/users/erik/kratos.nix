@@ -9,6 +9,7 @@
     ../../modules/programs/alacritty.nix
     ../../modules/programs/neovim.nix
     ../../modules/programs/vscode.nix
+    ../../modules/desktop/luciole.nix
     ../../modules/desktop/noctalia.nix
     ../../modules/desktop/sway.nix
     ../../modules/programs/firefox.nix
@@ -22,7 +23,6 @@
     # OS
     dbus
     localsend
-    nautilus
     wmctrl
 
     # Programs

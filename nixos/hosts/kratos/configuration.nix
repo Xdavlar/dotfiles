@@ -1,7 +1,8 @@
 {pkgs, ...}: {
   nix.settings.download-buffer-size = 524288000;
 
-  # Prebuilt noctalia, so the C++/meson build never runs locally.
+  # Prebuilt noctalia. Since noctalia now follows our nixpkgs-unstable this
+  # rarely matches, but it's a harmless fallback.
   nix.settings.extra-substituters = ["https://noctalia.cachix.org"];
   nix.settings.extra-trusted-public-keys = [
     "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
@@ -18,6 +19,7 @@
   plasma6.enable = true;
   removable-media.enable = true;
   languagetool.enable = true;
+  steam.enable = true;
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
