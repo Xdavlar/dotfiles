@@ -10,18 +10,18 @@ standalone [home-manager](https://github.com/nix-community/home-manager) for use
 
 ```
 flake.nix
- ├─ inputs ─────────────── nixpkgs (26.05), nixpkgs-unstable, home-manager, flake-parts,
+ ├─ inputs ─────────────── nixpkgs (26.11), nixpkgs-unstable, home-manager, flake-parts,
  │                         import-tree, claude-code, finna, noctalia, nixos-vscode-server,
  │                         unifi-os-server
  │
  ├─ import-tree ./system ─ every .nix file under system/ is a flake-parts module
- │     ├─ system/**            → flake.nixosModules.<name>   (NixOS modules, mostly opt-in)
+ │     ├─ system/**            → flake.nixosModules.<name>   (NixOS modules)
  │     └─ system/home/home.nix → flake.lib.{mkHome,mkHomesFor} + homeConfigurations option
  │
  ├─ flake.nixosConfigurations ── mkHost "<host>" [ modules... ]
  │     = chosen nixosModules / external modules
  │     + hosts/<host>/hardware-configuration.nix
- │     + hosts/<host>/configuration.nix        (turns modules on: sway.enable = true; ...)
+ │     + hosts/<host>/configuration.nix        (host-specific settings)
  │     + { networking.hostName = "<host>"; }
  │
  └─ flake.homeConfigurations ── mkHomesFor "<host>" [ users... ]
@@ -38,7 +38,7 @@ decides **which hosts exist, which modules each host gets, and which users each 
 
 ```nix
 flake.nixosConfigurations = {
-  kratos = mkHost "kratos" [ m.system-core m.sway m.steam ... ];
+  kratos = mkHost "kratos" [ m.system-core m.synology-nfs m.sway ... ];
   atlas  = mkHost "atlas"  [ m.system-core m.auto-upgrade inputs.unifi-os-server.nixosModules.unifi-os-server ... ];
 };
 
@@ -56,30 +56,28 @@ Every file here is a **flake-parts module** that exports a NixOS module:
 
 ```nix
 { ... }: {
-  flake.nixosModules.sway = { lib, config, ... }: {
-    options.sway.enable = lib.mkEnableOption "...";
-    config = lib.mkIf config.sway.enable { ... };
+  flake.nixosModules.sway = { pkgs, ... }: {
+    programs.sway.enable = true;
+    # ...
   };
 }
 ```
 
-A module is available to a host once it is listed in that host's `mkHost` call. Most
-modules are also opt-in behind an `enable` option, which the host turns on in
-`hosts/<host>/configuration.nix`. `system-core` and `auto-upgrade` apply as soon as
-they are listed.
+A module applies to a host as soon as it is listed in that host's `mkHost` call;
+there are no separate `enable` flags. To turn a module off, remove it from the list.
 
-| Module | File | Enable option |
-|--------|------|---------------|
-| `system-core` | `system/base/system-core.nix` | — (always on) |
-| `auto-upgrade` | `system/base/auto-upgrade.nix` | — (always on) |
-| `localization_swe` | `system/locale/localization_swe.nix` | `localization_swe.enable` |
-| `sway` | `system/desktop/sway.nix` | `sway.enable` |
-| `i3wm` | `system/desktop/i3wm.nix` | `i3wm.enable` |
-| `plasma6` | `system/desktop/plasma6.nix` | `plasma6.enable` |
-| `sddm` | `system/desktop/sddm.nix` | `sddm.enable` |
-| `removable-media` | `system/desktop/removable-media.nix` | `removable-media.enable` |
-| `steam` | `system/gaming/steam.nix` | `steam.enable` |
-| `languagetool` | `system/programs/languagetool.nix` | `languagetool.enable` |
+| Module | File | Contents |
+|--------|------|----------|
+| `system-core` | `system/base/system-core.nix` | Shared by every host: nix settings, GC, bootloader, tailscale, CLI tools |
+| `synology-nfs` | `system/base/synology-nfs.nix` | NAS mounts under `/mnt/Synology` |
+| `auto-upgrade` | `system/base/auto-upgrade.nix` | Nightly pull + update + switch |
+| `localization_swe` | `system/locale/localization_swe.nix` | Timezone, keymap, locale |
+| `sway` | `system/desktop/sway.nix` | Sway + portals |
+| `plasma6` | `system/desktop/plasma6.nix` | KDE Plasma 6 |
+| `sddm` | `system/desktop/sddm.nix` | SDDM, default session sway |
+| `removable-media` | `system/desktop/removable-media.nix` | udisks2, gvfs, NTFS/exFAT |
+| `steam` | `system/gaming/steam.nix` | Steam (not used by any host right now) |
+| `languagetool` | `system/programs/languagetool.nix` | LanguageTool server on 127.0.0.1:8010 |
 
 `system/home/home.nix` is the odd one out: instead of a NixOS module it defines
 `flake.lib.mkHome` / `flake.lib.mkHomesFor` and declares the `flake.homeConfigurations`
@@ -88,8 +86,7 @@ option so several modules can contribute to it.
 ### 3. Hosts (`hosts/<host>/`)
 
 Plain NixOS modules (not flake-parts). `configuration.nix` holds host-specific settings
-(bootloader, networking, services, users, `stateVersion`) and flips on the modules it
-wants; `hardware-configuration.nix` is the generated hardware file.
+(kernel, networking, services, users, `stateVersion`); `hardware-configuration.nix` is the generated hardware file.
 
 ### 4. Home-manager (`hm/`)
 
@@ -130,7 +127,6 @@ nixos/
 ├── setup.sh                         # One-time: symlink flake.nix into /etc/nixos
 ├── scripts/
 │   └── rebuild-nixos                # Edit → format → rebuild → notify
-├── examples/                        # Reference configs (minimal, USB boot); not built
 ├── hosts/                           # One directory per machine
 │   ├── kratos/
 │   │   ├── configuration.nix
@@ -142,8 +138,8 @@ nixos/
 ├── pkgs/
 │   └── gameshell/                   # Local package (default.nix + launcher.sh)
 ├── system/                          # Flake-parts modules (auto-imported by import-tree)
-│   ├── base/                        # system-core, auto-upgrade
-│   ├── desktop/                     # sway, i3wm, plasma6, sddm, removable-media
+│   ├── base/                        # system-core, synology-nfs, auto-upgrade
+│   ├── desktop/                     # sway, plasma6, sddm, removable-media
 │   ├── gaming/                      # steam
 │   ├── home/home.nix                # mkHome / mkHomesFor + homeConfigurations option
 │   ├── locale/                      # localization_swe
@@ -242,15 +238,11 @@ journalctl -u nixos-upgrade -f         # Follow the log
 1. Create a `.nix` file anywhere under `system/` exporting `flake.nixosModules.<name>`
 2. `git add` it
 3. Add `m.<name>` to the host's `mkHost` list in `flake.nix`
-4. Set `<name>.enable = true;` in `hosts/<host>/configuration.nix`
 
 ```nix
 { ... }: {
-  flake.nixosModules.my-module = { pkgs, lib, config, ... }: {
-    options.my-module.enable = lib.mkEnableOption "my module";
-    config = lib.mkIf config.my-module.enable {
-      # ...
-    };
+  flake.nixosModules.my-module = { pkgs, ... }: {
+    # ...
   };
 }
 ```
@@ -270,10 +262,10 @@ journalctl -u nixos-upgrade -f         # Follow the log
 
 | Host | Description | NixOS release | `stateVersion` |
 |------|-------------|---------------|----------------|
-| `kratos` | Desktop: Sway + noctalia, Plasma 6, SDDM (i3wm and steam modules imported but not enabled) | 26.05 | 25.11 |
-| `atlas` | Home server VM: Docker, UniFi OS Server (podman), Tailscale, nightly auto-upgrade | 26.05 | 23.11 |
+| `kratos` | Desktop: Sway + noctalia, Plasma 6, SDDM | 26.11 | 25.11 |
+| `atlas` | Home server VM: Docker, UniFi OS Server (podman), Tailscale, nightly auto-upgrade | 26.11 | 23.11 |
 
-Both hosts track the release pinned in `flake.nix` (`nixos-26.05`). `stateVersion` is the
+Both hosts track the release pinned in `flake.nix` (`nixos-26.11`). `stateVersion` is the
 release each host was first installed with and should not be bumped on upgrade.
 
 ---
