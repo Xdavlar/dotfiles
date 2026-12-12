@@ -34,17 +34,8 @@
     extraGroups = ["wheel" "docker"];
   };
 
+  # download and media come from the synology-nfs module
   fileSystems = {
-    "/mnt/Synology/download" = {
-      device = "192.168.0.107:/volume1/downloads";
-      fsType = "nfs";
-      options = ["defaults" "nofail" "nfsvers=4" "x-systemd.automount"];
-    };
-    "/mnt/Synology/media" = {
-      device = "192.168.0.107:/volume1/media";
-      fsType = "nfs";
-      options = ["defaults" "nofail" "nfsvers=4" "x-systemd.automount"];
-    };
     "/mnt/Synology/CAD" = {
       device = "192.168.0.107:/volume1/CAD";
       fsType = "nfs";

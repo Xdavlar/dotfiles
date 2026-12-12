@@ -62,6 +62,7 @@
         kratos = mkHost "kratos" [
           m.system-core
           m.localization_swe
+          m.synology-nfs
           m.sway
           m.sddm
           m.plasma6
@@ -73,6 +74,7 @@
         atlas = mkHost "atlas" [
           m.system-core
           m.localization_swe
+          m.synology-nfs
           m.auto-upgrade
           inputs.nixos-vscode-server.nixosModules.default
           inputs.unifi-os-server.nixosModules.unifi-os-server
