@@ -29,7 +29,6 @@
     devenv
     docker-compose
     flameshot
-    headsetcontrol
     jellyfin-desktop
     libreoffice
     pandoc
@@ -47,7 +46,6 @@
     zellij
 
     # Dev
-    fd
     gcc
     lazygit
     tree-sitter

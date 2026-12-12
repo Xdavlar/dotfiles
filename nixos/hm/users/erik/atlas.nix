@@ -13,8 +13,6 @@
   home.packages = with pkgs; [
     atuin
     docker-compose
-    libnotify
-    mako
     pkgs-unstable.claude-code
     zellij
   ];
