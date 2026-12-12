@@ -67,7 +67,6 @@
           m.plasma6
           m.i3wm
           m.removable-media
-          m.steam
           m.languagetool
         ];
 

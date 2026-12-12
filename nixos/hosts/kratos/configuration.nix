@@ -13,13 +13,6 @@
     dates = "monthly";
   };
 
-  localization_swe.enable = true;
-  sway.enable = true;
-  sddm.enable = true;
-  plasma6.enable = true;
-  removable-media.enable = true;
-  languagetool.enable = true;
-
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
   boot.initrd.kernelModules = ["usb_storage" "uas" "sd_mod"];
