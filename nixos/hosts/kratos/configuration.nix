@@ -19,7 +19,6 @@
   plasma6.enable = true;
   removable-media.enable = true;
   languagetool.enable = true;
-  steam.enable = true;
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
