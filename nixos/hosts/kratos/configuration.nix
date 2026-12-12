@@ -7,13 +7,7 @@
   nix.settings.extra-trusted-public-keys = [
     "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
   ];
-  nix.settings.auto-optimise-store = true;
-  nix.gc = {
-    automatic = true;
-    dates = "monthly";
-  };
 
-  boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
   boot.initrd.kernelModules = ["usb_storage" "uas" "sd_mod"];
   boot.kernelModules = ["kvm-amd"];
@@ -23,8 +17,6 @@
   hardware.graphics.enable = true;
 
   networking.networkmanager.enable = true;
-
-  console.keyMap = "sv-latin1";
 
   virtualisation.docker.enable = true;
 
@@ -70,7 +62,6 @@
     };
     dbus.implementation = "broker";
     gnome.gnome-keyring.enable = true;
-    tailscale.enable = true;
     openssh.enable = true;
     logind.settings.Login = {
       HandlePowerKey = "ignore";
@@ -95,9 +86,6 @@
   security.pki.certificateFiles = [
     ./crow-local.pem
   ];
-
-  nixpkgs.config.allowUnfree = true;
-  nix.settings.experimental-features = ["nix-command" "flakes"];
 
   fonts.packages = with pkgs; [
     nerd-fonts.fira-code

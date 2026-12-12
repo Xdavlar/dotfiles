@@ -1,11 +1,6 @@
 {...}: {
-  boot.loader.systemd-boot.enable = true;
-
-  nixpkgs.config.allowUnfree = true;
-
   services = {
     sshd.enable = true;
-    tailscale.enable = true;
     vscode-server.enable = true;
     cron = {
       enable = true;
@@ -31,13 +26,6 @@
     uosSystemIP = "192.168.0.244";
     openFirewallUiPort = true;
     openFirewallServicePorts = true;
-  };
-
-  nix.settings.experimental-features = ["nix-command" "flakes"];
-  nix.settings.auto-optimise-store = true;
-  nix.gc = {
-    automatic = true;
-    dates = "monthly";
   };
 
   users.users.erik = {
