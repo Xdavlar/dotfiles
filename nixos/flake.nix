@@ -65,7 +65,6 @@
           m.sway
           m.sddm
           m.plasma6
-          m.i3wm
           m.removable-media
           m.languagetool
         ];
