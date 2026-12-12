@@ -14,7 +14,7 @@
     };
     nixos-vscode-server.url = "github:nix-community/nixos-vscode-server";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     # Follows nixpkgs-unstable so we don't carry a third nixpkgs (and its whole
     # dependency closure) around. Trade-off: noctalia.cachix.org only has
     # binaries for upstream's own nixpkgs pin, so noctalia usually builds locally.
@@ -23,7 +23,7 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # UniFi OS Server (podman) for atlas. Deliberately NOT in auto-upgrade's
