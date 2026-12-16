@@ -4,6 +4,7 @@
     ../../modules/shell/fzf.nix
     ../../modules/shell/git.nix
     ../../modules/shell/zoxide.nix
+    ../../modules/shell/starship.nix
     ../../modules/programs/vim.nix
     ../../modules/programs/nano.nix
   ];

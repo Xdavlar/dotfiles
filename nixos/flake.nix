@@ -4,7 +4,12 @@
   # To update any input use: nix flake update <input>
   inputs = {
     claude-code.url = "github:sadjow/claude-code-nix";
-    finna.url = "gitlab:Davlar/finna";
+    # Follows the system nixpkgs: finna dlopens Mesa's Vulkan/EGL drivers from
+    # /run/opengl-driver, which must match finna's glibc or the GUI gets no GPU.
+    finna = {
+      url = "gitlab:Davlar/finna";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     flake-parts.url = "github:hercules-ci/flake-parts";
     import-tree.url = "github:vic/import-tree";
     # File manager. Follows nixpkgs-unstable, same reason as noctalia below.
