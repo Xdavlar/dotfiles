@@ -20,6 +20,17 @@
     liveRestore = false;
   };
 
+  # Start Docker only after the NAS shares have been mounted (or failed to). With
+  # x-systemd.automount alone, containers trigger the mount at boot, and if the NAS
+  # is slow they fail with "no such device" and never retry. Wants (not Requires)
+  # so Docker still starts if the NAS is down; only the NAS-backed containers fail.
+  systemd.services.docker = let
+    nasMounts = ["mnt-Synology-download.mount" "mnt-Synology-media.mount"];
+  in {
+    wants = nasMounts;
+    after = nasMounts;
+  };
+
   # UniFi OS Server runs in rootful podman next to Docker (no dockerCompat, so the
   # docker CLI is untouched). Web UI: https://unifi.nest.tk-crow.se via Traefik in
   # /srv/docker, or https://192.168.0.244:11443 directly. Host port 8080 (device
