@@ -7,14 +7,23 @@
     finna.url = "gitlab:Davlar/finna";
     flake-parts.url = "github:hercules-ci/flake-parts";
     import-tree.url = "github:vic/import-tree";
+    # File manager. Follows nixpkgs-unstable, same reason as noctalia below.
+    luciole = {
+      url = "github:noctalia-dev/luciole";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
     nixos-vscode-server.url = "github:nix-community/nixos-vscode-server";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    # Deliberately not following nixpkgs: the upstream binary cache
-    # (noctalia.cachix.org) is only valid for their own nixpkgs pin.
-    noctalia.url = "github:noctalia-dev/noctalia";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+    # Follows nixpkgs-unstable so we don't carry a third nixpkgs (and its whole
+    # dependency closure) around. Trade-off: noctalia.cachix.org only has
+    # binaries for upstream's own nixpkgs pin, so noctalia usually builds locally.
+    noctalia = {
+      url = "github:noctalia-dev/noctalia";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # UniFi OS Server (podman) for atlas. Deliberately NOT in auto-upgrade's
@@ -53,12 +62,11 @@
         kratos = mkHost "kratos" [
           m.system-core
           m.localization_swe
+          m.synology-nfs
           m.sway
           m.sddm
           m.plasma6
-          m.i3wm
           m.removable-media
-          m.steam
           m.languagetool
         ];
 
@@ -66,6 +74,7 @@
         atlas = mkHost "atlas" [
           m.system-core
           m.localization_swe
+          m.synology-nfs
           m.auto-upgrade
           inputs.nixos-vscode-server.nixosModules.default
           inputs.unifi-os-server.nixosModules.unifi-os-server

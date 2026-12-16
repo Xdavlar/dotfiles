@@ -1,25 +1,13 @@
 {pkgs, ...}: {
   nix.settings.download-buffer-size = 524288000;
 
-  # Prebuilt noctalia, so the C++/meson build never runs locally.
+  # Prebuilt noctalia. Since noctalia now follows our nixpkgs-unstable this
+  # rarely matches, but it's a harmless fallback.
   nix.settings.extra-substituters = ["https://noctalia.cachix.org"];
   nix.settings.extra-trusted-public-keys = [
     "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
   ];
-  nix.settings.auto-optimise-store = true;
-  nix.gc = {
-    automatic = true;
-    dates = "monthly";
-  };
 
-  localization_swe.enable = true;
-  sway.enable = true;
-  sddm.enable = true;
-  plasma6.enable = true;
-  removable-media.enable = true;
-  languagetool.enable = true;
-
-  boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
   boot.initrd.kernelModules = ["usb_storage" "uas" "sd_mod"];
   boot.kernelModules = ["kvm-amd"];
@@ -30,11 +18,23 @@
 
   networking.networkmanager.enable = true;
 
-  console.keyMap = "sv-latin1";
-
   virtualisation.docker.enable = true;
 
   security.rtkit.enable = true;
+
+  # Canon network printer, driverless via IPP Everywhere
+  hardware.printers = {
+    ensurePrinters = [
+      {
+        name = "Canon";
+        location = "Home";
+        deviceUri = "ipp://192.168.0.60/ipp/print";
+        model = "everywhere";
+        ppdOptions.PageSize = "A4";
+      }
+    ];
+    ensureDefaultPrinter = "Canon";
+  };
 
   services = {
     printing.enable = true;
@@ -62,7 +62,6 @@
     };
     dbus.implementation = "broker";
     gnome.gnome-keyring.enable = true;
-    tailscale.enable = true;
     openssh.enable = true;
     logind.settings.Login = {
       HandlePowerKey = "ignore";
@@ -88,9 +87,6 @@
     ./crow-local.pem
   ];
 
-  nixpkgs.config.allowUnfree = true;
-  nix.settings.experimental-features = ["nix-command" "flakes"];
-
   fonts.packages = with pkgs; [
     nerd-fonts.fira-code
     nerd-fonts.droid-sans-mono
@@ -98,19 +94,6 @@
     nerd-fonts.hack
     nerd-fonts.ubuntu
   ];
-
-  fileSystems = {
-    "/mnt/Synology/download" = {
-      device = "192.168.0.107:/volume1/downloads";
-      fsType = "nfs";
-      options = ["defaults" "nofail" "nfsvers=4" "x-systemd.automount"];
-    };
-    "/mnt/Synology/media" = {
-      device = "192.168.0.107:/volume1/media";
-      fsType = "nfs";
-      options = ["defaults" "nofail" "nfsvers=4" "x-systemd.automount"];
-    };
-  };
 
   programs.dconf.enable = true;
 

@@ -2,7 +2,119 @@
 
 Flake-based NixOS config using [flake-parts](https://github.com/hercules-ci/flake-parts) +
 [import-tree](https://github.com/vic/import-tree) for automatic module discovery, and
-[home-manager](https://github.com/nix-community/home-manager) for user-level configuration.
+standalone [home-manager](https://github.com/nix-community/home-manager) for user-level configuration.
+
+---
+
+## How It Fits Together
+
+```
+flake.nix
+ ├─ inputs ─────────────── nixpkgs (26.11), nixpkgs-unstable, home-manager, flake-parts,
+ │                         import-tree, claude-code, finna, noctalia, nixos-vscode-server,
+ │                         unifi-os-server
+ │
+ ├─ import-tree ./system ─ every .nix file under system/ is a flake-parts module
+ │     ├─ system/**            → flake.nixosModules.<name>   (NixOS modules)
+ │     └─ system/home/home.nix → flake.lib.{mkHome,mkHomesFor} + homeConfigurations option
+ │
+ ├─ flake.nixosConfigurations ── mkHost "<host>" [ modules... ]
+ │     = chosen nixosModules / external modules
+ │     + hosts/<host>/hardware-configuration.nix
+ │     + hosts/<host>/configuration.nix        (host-specific settings)
+ │     + { networking.hostName = "<host>"; }
+ │
+ └─ flake.homeConfigurations ── mkHomesFor "<host>" [ users... ]
+       = "<user>@<host>" → hm/users/<user>/<host>.nix
+                             └─ imports ./default.nix (base profile)
+                             └─ imports hm/modules/** (shell, programs, desktop)
+```
+
+### 1. Flake (`flake.nix`)
+
+The single entry point. It declares the inputs, calls `flake-parts.lib.mkFlake`, and
+pulls in everything under `system/` with `import-tree`. It is also the one place that
+decides **which hosts exist, which modules each host gets, and which users each host has**:
+
+```nix
+flake.nixosConfigurations = {
+  kratos = mkHost "kratos" [ m.system-core m.synology-nfs m.sway ... ];
+  atlas  = mkHost "atlas"  [ m.system-core m.auto-upgrade inputs.unifi-os-server.nixosModules.unifi-os-server ... ];
+};
+
+flake.homeConfigurations =
+  mkHomesFor "kratos" ["erik" "maria"]
+  // mkHomesFor "atlas" ["erik"];
+```
+
+`mkHost` adds the host's `hardware-configuration.nix` and `configuration.nix` and sets
+`networking.hostName` from the name, so the hostname is written exactly once.
+
+### 2. System modules (`system/`)
+
+Every file here is a **flake-parts module** that exports a NixOS module:
+
+```nix
+{ ... }: {
+  flake.nixosModules.sway = { pkgs, ... }: {
+    programs.sway.enable = true;
+    # ...
+  };
+}
+```
+
+A module applies to a host as soon as it is listed in that host's `mkHost` call;
+there are no separate `enable` flags. To turn a module off, remove it from the list.
+
+| Module | File | Contents |
+|--------|------|----------|
+| `system-core` | `system/base/system-core.nix` | Shared by every host: nix settings, GC, bootloader, tailscale, CLI tools |
+| `synology-nfs` | `system/base/synology-nfs.nix` | NAS mounts under `/mnt/Synology` |
+| `auto-upgrade` | `system/base/auto-upgrade.nix` | Nightly pull + update + switch |
+| `localization_swe` | `system/locale/localization_swe.nix` | Timezone, keymap, locale |
+| `sway` | `system/desktop/sway.nix` | Sway + portals |
+| `plasma6` | `system/desktop/plasma6.nix` | KDE Plasma 6 |
+| `sddm` | `system/desktop/sddm.nix` | SDDM, default session sway |
+| `removable-media` | `system/desktop/removable-media.nix` | udisks2, gvfs, NTFS/exFAT |
+| `steam` | `system/gaming/steam.nix` | Steam (not used by any host right now) |
+| `languagetool` | `system/programs/languagetool.nix` | LanguageTool server on 127.0.0.1:8010 |
+
+`system/home/home.nix` is the odd one out: instead of a NixOS module it defines
+`flake.lib.mkHome` / `flake.lib.mkHomesFor` and declares the `flake.homeConfigurations`
+option so several modules can contribute to it.
+
+### 3. Hosts (`hosts/<host>/`)
+
+Plain NixOS modules (not flake-parts). `configuration.nix` holds host-specific settings
+(kernel, networking, services, users, `stateVersion`); `hardware-configuration.nix` is the generated hardware file.
+
+### 4. Home-manager (`hm/`)
+
+Home-manager runs **standalone** (not as a NixOS module), so `home-manager switch`
+works without sudo. `mkHome` builds each configuration with:
+
+- `pkgs` — stable nixpkgs with `allowUnfree`
+- `extraSpecialArgs`: `pkgs-unstable`, `claude-code`, `finna`, `noctalia`
+
+Each `<user>@<host>` configuration is loaded from `hm/users/<user>/<host>.nix`, which
+imports the user's `default.nix` base profile and whatever shared modules from
+`hm/modules/` that host needs:
+
+| Profile | Contents |
+|---------|----------|
+| `hm/users/erik/default.nix` | bash, fzf, git, zoxide, vim, nano, cursor theme |
+| `hm/users/erik/kratos.nix` | + alacritty, neovim, vscode, firefox, sway, noctalia, finna, gameshell, desktop apps |
+| `hm/users/erik/atlas.nix` | + neovim, atuin, docker-compose, claude-code |
+| `hm/users/maria/default.nix` | bash, nano |
+| `hm/users/maria/kratos.nix` | + firefox |
+
+`hm/` deliberately lives **outside** `system/` so import-tree does not try to load these
+plain HM modules as flake-parts modules.
+
+### 5. Local packages (`pkgs/`)
+
+Packages not in nixpkgs, built with `callPackage` from the HM module that uses them
+(for example `hm/modules/programs/gameshell.nix` → `pkgs/gameshell`).
 
 ---
 
@@ -10,66 +122,40 @@ Flake-based NixOS config using [flake-parts](https://github.com/hercules-ci/flak
 
 ```
 nixos/
-├── flake.nix                        # Inputs + flake-parts wiring; lists the host files
+├── flake.nix                        # Inputs, host list (mkHost), home list (mkHomesFor)
 ├── flake.lock                       # Pinned input versions
+├── setup.sh                         # One-time: symlink flake.nix into /etc/nixos
+├── scripts/
+│   └── rebuild-nixos                # Edit → format → rebuild → notify
 ├── hosts/                           # One directory per machine
 │   ├── kratos/
-│   │   ├── configuration.nix        # hostName + users literals, module list, system config
+│   │   ├── configuration.nix
 │   │   ├── hardware-configuration.nix
 │   │   └── crow-local.pem
 │   └── atlas/
 │       ├── configuration.nix
 │       └── hardware-configuration.nix
-├── pkgs/                            # Local packages
-│   └── gameshell/
-├── system/                          # NixOS system modules (auto-imported by import-tree)
-│   ├── base/
-│   │   └── system-core.nix          # System packages available to all users
-│   ├── desktop/                     # sway, i3wm, plasma6, sddm, removable-media
-│   ├── gaming/
-│   │   └── steam.nix
-│   ├── home/
-│   │   └── home.nix                 # flake.lib.mkHome / mkHomesFor + homeConfigurations option
-│   ├── locale/
-│   │   └── localization_swe.nix     # Swedish locale/timezone
-│   └── programs/
-│       └── languagetool.nix
+├── pkgs/
+│   └── gameshell/                   # Local package (default.nix + launcher.sh)
+├── system/                          # Flake-parts modules (auto-imported by import-tree)
+│   ├── base/                        # system-core, synology-nfs, auto-upgrade
+│   ├── desktop/                     # sway, plasma6, sddm, removable-media
+│   ├── gaming/                      # steam
+│   ├── home/home.nix                # mkHome / mkHomesFor + homeConfigurations option
+│   ├── locale/                      # localization_swe
+│   └── programs/                    # languagetool
 └── hm/                              # Home-manager config (NOT auto-imported)
     ├── users/
-    │   ├── erik/
-    │   │   ├── default.nix          # Base profile: shell, git, vim, nano, common packages
-    │   │   ├── kratos.nix           # Desktop overlay: GUI apps, sway, neovim, vscode, alacritty
-    │   │   └── atlas.nix            # VM overlay: docker-compose, atuin
-    │   └── maria/
-    │       ├── default.nix
-    │       └── kratos.nix
-    └── modules/                     # Reusable HM modules
-        ├── shell/                   # bash (PS1, aliases), git, fzf, zoxide
+    │   ├── erik/{default,kratos,atlas}.nix
+    │   └── maria/{default,kratos}.nix
+    └── modules/
+        ├── shell/                   # bash, git, fzf, zoxide
         ├── programs/                # alacritty, neovim, vim, vscode, nano, firefox, finna, gameshell
-        └── desktop/
-            └── sway.nix             # User sway packages + symlinks sway_config/sway_bar.sh
+        └── desktop/                 # sway, noctalia (+ noctalia-plugins/)
 ```
 
-## Host naming
-
-Each host writes its name once, at the top of `hosts/<host>/configuration.nix`:
-
-```nix
-hostName = "kratos";
-users = ["erik" "maria"];
-```
-
-The flake output attribute, `networking.hostName`, and the host's
-`<user>@<host>` home-manager configurations all derive from those two lines,
-so `rg 'hostName = '` lists every host. Renaming a host means editing the
-literal, `git mv`-ing the host directory and the matching
-`hm/users/<user>/<host>.nix` profiles, and updating the import path in
-`flake.nix`.
-
-**Key rule**: anything under `system/` is auto-imported by import-tree as a flake-parts module.
-`hm/` lives outside `system/` intentionally — it's plain HM config, not flake-parts modules.
-
-New `.nix` files added to `system/` must be **`git add`ed** before rebuilding, or Nix won't see them.
+**Key rule**: new `.nix` files must be **`git add`ed** before rebuilding — flakes (and
+import-tree) only see tracked files.
 
 ---
 
@@ -82,7 +168,8 @@ cd ~/dotfiles/nixos
 ./scripts/rebuild-nixos
 ```
 
-Opens your host config in `$EDITOR`, formats on save, rebuilds, and sends a desktop notification on success.
+Opens `hosts/$HOSTNAME/configuration.nix` in `$EDITOR`, formats with alejandra, rebuilds,
+and sends a desktop notification on success.
 
 ### Manual rebuild
 
@@ -95,7 +182,7 @@ sudo nixos-rebuild switch --flake .#kratos
 
 ```sh
 cd ~/dotfiles/nixos
-home-manager switch --flake .#erik
+home-manager switch --flake .#erik@kratos
 ```
 
 ### Update flake inputs
@@ -111,19 +198,21 @@ sudo nixos-rebuild switch --flake .#kratos
 
 ```sh
 sudo nixos-rebuild switch --rollback   # Revert to previous NixOS generation
-home-manager generations               # List HM generations
-home-manager switch --flake .#erik --switch-generation <N>
+home-manager generations               # List HM generations, then run the
+                                       # activate script of the one you want
 ```
 
 ### Atlas auto-update
 
-Atlas imports `system/base/auto-upgrade.nix`. Every night around 04:00 (with up to 30 min random delay, and missed runs caught up) it:
+Atlas includes the `auto-upgrade` module. Every night around 04:00 (with up to 30 min
+random delay, and missed runs caught up) it:
 
 1. resets `flake.lock` and runs `git pull --ff-only` as erik,
-2. runs `nix flake update` for every input except `finna`,
+2. runs `nix flake update` for every input except `unifi-os-server` (UniFi upgrades are manual),
 3. runs `nixos-rebuild switch`, then `home-manager switch` for `erik@atlas`.
 
-The updated `flake.lock` stays on Atlas and is never committed. If Atlas has local commits or edits, the pull fails and nothing is rebuilt.
+The updated `flake.lock` stays on Atlas and is never committed. If Atlas has local
+commits or edits, the pull fails and nothing is rebuilt.
 
 ```sh
 systemctl list-timers nixos-upgrade    # Next scheduled run
@@ -137,41 +226,47 @@ journalctl -u nixos-upgrade -f         # Follow the log
 
 | Where | What to edit |
 |-------|-------------|
-| Available system-wide (all users) | `system/base/system-core.nix` |
+| System-wide (all hosts, all users) | `system/base/system-core.nix` |
 | Your user packages (desktop) | `hm/users/erik/kratos.nix` → `home.packages` |
-| Your user packages (VM) | `hm/users/erik/atlas.nix` → `home.packages` |
-| Unstable packages | Use `pkgs-unstable.<name>` — already available as `extraSpecialArgs` |
+| Your user packages (server) | `hm/users/erik/atlas.nix` → `home.packages` |
+| Unstable packages | Use `pkgs-unstable.<name>` in HM files (passed via `extraSpecialArgs`) |
 
 ---
 
-## Adding a New Module
+## Adding a New System Module
 
-1. Create a `.nix` file anywhere under `system/`
-2. `git add` it (required — import-tree only sees tracked files)
-3. Export it as `flake.nixosModules.<name>`
-4. Import it in the relevant host configuration
-
-Example skeleton:
+1. Create a `.nix` file anywhere under `system/` exporting `flake.nixosModules.<name>`
+2. `git add` it
+3. Add `m.<name>` to the host's `mkHost` list in `flake.nix`
 
 ```nix
 { ... }: {
-  flake.nixosModules.my-module = { pkgs, lib, config, ... }: {
-    options.my-module.enable = lib.mkEnableOption "my module";
-    config = lib.mkIf config.my-module.enable {
-      # ...
-    };
+  flake.nixosModules.my-module = { pkgs, ... }: {
+    # ...
   };
 }
 ```
+
+## Adding a New Host
+
+1. Create `hosts/<host>/` with `configuration.nix` and `hardware-configuration.nix`
+   (`nixos-generate-config --show-hardware-config`)
+2. Add `<host> = mkHost "<host>" [ ... ];` to `flake.nixosConfigurations`
+3. For each user, create `hm/users/<user>/<host>.nix` (importing `./default.nix`) and add
+   `mkHomesFor "<host>" ["<user>"]` to `flake.homeConfigurations`
+4. `git add` the new files and rebuild with `--flake .#<host>`
 
 ---
 
 ## Hosts
 
-| Host | Description | State version |
-|------|-------------|---------------|
-| `kratos` | Desktop, Sway WM, full GUI stack | 26.05 |
-| `atlas` | Headless VM, Docker, NFS mounts | 23.11 |
+| Host | Description | NixOS release | `stateVersion` |
+|------|-------------|---------------|----------------|
+| `kratos` | Desktop: Sway + noctalia, Plasma 6, SDDM | 26.11 | 25.11 |
+| `atlas` | Home server VM: Docker, UniFi OS Server (podman), Tailscale, nightly auto-upgrade | 26.11 | 23.11 |
+
+Both hosts track the release pinned in `flake.nix` (`nixos-26.11`). `stateVersion` is the
+release each host was first installed with and should not be bumped on upgrade.
 
 ---
 
@@ -181,7 +276,8 @@ On any machine with Nix installed:
 
 ```sh
 git clone <repo> ~/dotfiles
-nix run home-manager -- switch --flake ~/dotfiles/nixos#erik
+nix run home-manager -- switch --flake ~/dotfiles/nixos#erik@atlas
 ```
 
-This activates shell, git, editors, and program configs without touching system configuration.
+`erik@atlas` is the lightest profile (shell, git, editors, CLI tools) and activates
+without touching system configuration.

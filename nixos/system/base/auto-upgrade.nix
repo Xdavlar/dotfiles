@@ -13,7 +13,7 @@
     host = config.networking.hostName;
     hm = inputs.home-manager.packages.${pkgs.stdenv.hostPlatform.system}.home-manager;
     asUser = cmd: "${pkgs.util-linux}/bin/runuser -l ${user} -c ${lib.escapeShellArg cmd}";
-    inputsToUpdate = ["claude-code" "finna" "flake-parts" "home-manager" "import-tree" "nixos-vscode-server" "nixpkgs" "nixpkgs-unstable" "noctalia"];
+    inputsToUpdate = ["claude-code" "finna" "flake-parts" "home-manager" "import-tree" "luciole" "nixos-vscode-server" "nixpkgs" "nixpkgs-unstable" "noctalia"];
   in {
     system.autoUpgrade = {
       enable = true;

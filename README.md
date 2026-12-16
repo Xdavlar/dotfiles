@@ -8,7 +8,7 @@ My personal dotfiles and NixOS configuration.
   - `flake.nix` — inputs: nixpkgs, nixpkgs-unstable, home-manager, flake-parts, import-tree
   - `system/` — NixOS system modules (auto-imported by import-tree)
     - `base/` — system-core packages
-    - `desktop/` — sway, i3wm, plasma6, sddm (system-level only)
+    - `desktop/` — sway, plasma6, sddm (system-level only)
     - `gaming/` — steam
     - `home/` — standalone home-manager configurations
     - `locale/` — Swedish localization
@@ -16,7 +16,9 @@ My personal dotfiles and NixOS configuration.
     - `users/` — per-user, per-host profiles (erik, maria)
     - `modules/` — reusable HM modules (shell, programs, desktop)
   - `hosts/` — per-host NixOS configurations + hardware-configuration.nix
-- `linux/` — source config files symlinked by home-manager (sway, alacritty, neovim, vim)
+- `linux/` — config files: sway and neovim are symlinked by home-manager; alacritty and vim are
+  configured natively in home-manager, and these copies are only used by `dotfiles_symlink.sh`
+  on non-NixOS machines
 - `scripts/` — utility scripts
 - `Windows/` — Windows config
 

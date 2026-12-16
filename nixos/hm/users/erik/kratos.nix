@@ -9,6 +9,7 @@
     ../../modules/programs/alacritty.nix
     ../../modules/programs/neovim.nix
     ../../modules/programs/vscode.nix
+    ../../modules/desktop/luciole.nix
     ../../modules/desktop/noctalia.nix
     ../../modules/desktop/sway.nix
     ../../modules/programs/firefox.nix
@@ -22,14 +23,12 @@
     # OS
     dbus
     localsend
-    nautilus
     wmctrl
 
     # Programs
     devenv
     docker-compose
     flameshot
-    headsetcontrol
     jellyfin-desktop
     libreoffice
     pandoc
@@ -47,7 +46,6 @@
     zellij
 
     # Dev
-    fd
     gcc
     lazygit
     tree-sitter
@@ -63,7 +61,7 @@
     pkgs-unstable.obsidian
     pkgs-unstable.signal-desktop
     pkgs-unstable.spotify
-    (pkgs-unstable.aerion.override { withOAuth = true; })
+    (pkgs-unstable.aerion.override {withOAuth = true;})
     pkgs-unstable.gitcomet
     pkgs-unstable.winboat
 

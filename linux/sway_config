@@ -42,6 +42,7 @@ exec swaymsg -t subscribe '["shutdown"]' && systemctl --user stop sway-session.t
 # Desktop shell: bar, tray, control center (see linux/sway_bar.sh for the
 # status line this replaced).
 exec noctalia
+exec wl-clip-persist --clipboard regular
 
 ### Input configuration
 input type:keyboard {
@@ -77,7 +78,7 @@ for_window [app_id="finna"] floating enable, resize set 760 440, move position c
 
 set $ipc noctalia msg
 
-bindsym $super+e exec nautilus
+bindsym $super+e exec luciole
 bindsym $super+l exec $ipc session lock
 bindsym $super+Shift+a exec ~/dotfiles/linux/scripts/sink-switcher.sh
 bindsym $super+n exec $ipc panel-toggle control-center
